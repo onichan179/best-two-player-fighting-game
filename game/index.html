@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EMBER CLASH — Two-Player Fighting Game</title>
+<style>
+  :root{--bg:#0d0a1a;--panel:#17122b;--line:#3b2d6b;--txt:#f5f0ff;--mut:#b9aede;
+    --p1:#ff5a2a;--p1b:#ffb347;--p2:#29b6ff;--p2b:#7ef0ff;--gold:#ffd166;--red:#ff3b4e;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1000px 500px at 50% -10%,#2a1a5e,#0d0a1a 70%);
+    color:var(--txt);font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:14px 10px 28px}
+  h1{font-size:clamp(26px,4vw,42px);letter-spacing:3px;text-transform:uppercase;line-height:1;
+    background:linear-gradient(90deg,var(--p1b),var(--p1),#ff3b8d,var(--p2b),var(--p2));
+    -webkit-background-clip:text;background-clip:text;color:transparent;text-align:center}
+  .sub{text-align:center;color:var(--mut);font-size:13px;margin:6px 0 12px;letter-spacing:1px}
+  .sub b{color:var(--gold)}
+  #wrap{width:min(980px,100%);background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:10px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+  /* HUD */
+  #hud{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:2px 4px 8px}
+  .fighter .name{font-weight:800;font-size:15px;letter-spacing:.5px;display:flex;justify-content:space-between}
+  .fighter .name .tag{font-size:11px;color:var(--mut);font-weight:600}
+  .p2 .name{flex-direction:row-reverse}
+  .bar{height:20px;background:#241b3d;border:2px solid #000;border-radius:10px;overflow:hidden;margin-top:4px;position:relative}
+  .bar>i{display:block;height:100%;width:100%;transition:width .18s ease}
+  .bar .ghost{position:absolute;inset:0;background:#fff;opacity:.55;transition:width .6s ease .15s}
+  #bar1>i{background:linear-gradient(90deg,#ff8a3d,#ff3b2f)} #bar2>i{background:linear-gradient(90deg,#2fb7ff,#7b5cff)}
+  .bar .ghost{width:100%}
+  #bar2 .ghost,#bar2>i{margin-left:auto}
+  .meter{height:8px;background:#241b3d;border-radius:5px;overflow:hidden;margin-top:4px;border:1px solid #000}
+  .meter>i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ffd166,#ff9d00);transition:width .15s}
+  #meter2>i{background:linear-gradient(90deg,#7ef0ff,#2fb7ff)}
+  .meterlbl{font-size:10px;color:var(--mut);letter-spacing:1px;margin-top:2px}
+  .p2 .meterlbl{text-align:right}
+  #timerBox{text-align:center;min-width:92px}
+  #timer{font-size:34px;font-weight:900;line-height:1;background:#000;border:2px solid var(--line);
+    border-radius:10px;padding:4px 10px;display:inline-block;min-width:64px}
+  #timer.low{color:var(--red);border-color:var(--red);animation:pulse .5s infinite alternate}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.08)}}
+  #roundLbl{font-size:11px;color:var(--mut);letter-spacing:2px;margin-top:3px;text-transform:uppercase}
+  .pips{font-size:15px;letter-spacing:3px;margin-top:2px}
+  .pips .won{color:var(--gold)} .pips .lost{color:#4a3f6e}
+  /* Stage */
+  #stage{position:relative;border-radius:10px;overflow:hidden;border:2px solid #000}
+  canvas{display:block;width:100%;height:auto;background:#1a1030}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;background:rgba(8,4,22,.72);backdrop-filter:blur(2px);padding:16px}
+  .overlay[hidden]{display:none}
+  .overlay h2{font-size:clamp(28px,5vw,52px);letter-spacing:3px;text-transform:uppercase;line-height:1.05}
+  .overlay h2 .fire{color:var(--p1)} .overlay h2 .frost{color:var(--p2)}
+  .overlay p{color:#e8e0ff;max-width:560px;margin:10px 0;font-size:15px;line-height:1.5}
+  .overlay .vs{font-size:13px;color:var(--gold);letter-spacing:3px;font-weight:800}
+  .btn{cursor:pointer;border:0;border-radius:10px;padding:12px 22px;font-weight:800;font-size:16px;
+    color:#1a0b00;background:linear-gradient(180deg,#ffd166,#ff9d00);box-shadow:0 4px 0 #b96a00;margin:6px 4px 0}
+  .btn:hover{filter:brightness(1.08)} .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b96a00}
+  .btn.blue{color:#001a26;background:linear-gradient(180deg,#8ff0ff,#29b6ff);box-shadow:0 4px 0 #0b6ea8}
+  .btn.ghost{color:var(--txt);background:#2a2145;box-shadow:0 4px 0 #17122b;border:1px solid var(--line)}
+  .btn.small{padding:8px 14px;font-size:13px}
+  #banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.8);font-size:clamp(38px,7vw,72px);
+    font-weight:900;letter-spacing:6px;color:#fff;text-shadow:0 0 24px rgba(255,80,40,.9),0 4px 0 #000;
+    opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;text-transform:uppercase;text-align:center;white-space:nowrap}
+  #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #banner small{display:block;font-size:16px;letter-spacing:3px;color:var(--gold);text-shadow:0 2px 0 #000}
+  #hint{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:12px;color:#cfc4f5;
+    text-shadow:0 1px 3px #000;pointer-events:none}
+  /* Controls */
+  #controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  @media(max-width:640px){#controls{grid-template-columns:1fr}}
+  .card{background:#1e1738;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .card h3{font-size:14px;letter-spacing:1px;margin-bottom:6px}
+  .card h3 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .card.p1 h3{color:var(--p1b)} .card.p2 h3{color:var(--p2b)}
+  .card p{font-size:12.5px;color:var(--mut);line-height:1.45;margin-bottom:6px}
+  .keys{display:flex;flex-wrap:wrap;gap:5px}
+  kbd{background:#0d0a1a;border:1px solid #5a4a94;border-bottom-width:3px;border-radius:6px;
+    padding:3px 8px;font:700 12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#fff;white-space:nowrap}
+  kbd b{color:var(--gold);font-weight:700}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:10px}
+  .note{font-size:12px;color:var(--mut);text-align:center;margin-top:10px;line-height:1.5;max-width:760px}
+  .note b{color:var(--txt)}
+  #log{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#9be8a8;background:#0a0716;border:1px solid var(--line);
+    border-radius:8px;padding:8px 10px;margin-top:10px;min-height:34px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h1>🔥 Ember Clash ❄️</h1>
+<p class="sub">An original two-player fighting game &nbsp;•&nbsp; <b>Best of 3 rounds</b> &nbsp;•&nbsp; First to 2 round wins takes the match &nbsp;•&nbsp; 60-second rounds &nbsp;•&nbsp; No network — plays fully offline</p>
+
+<div id="wrap">
+  <div id="hud">
+    <div class="fighter p1">
+      <div class="name"><span>🔥 ROKA — Ember Fist</span><span class="tag">PLAYER 1</span></div>
+      <div class="bar" id="bar1"><span class="ghost" id="ghost1"></span><i id="hp1"></i></div>
+      <div class="meter"><i id="meter1"></i></div><div class="meterlbl">SPECIAL METER — builds when you hit / get hit</div>
+      <div class="pips" id="pips1">○ ○</div>
+    </div>
+    <div id="timerBox"><div id="timer">60</div><div id="roundLbl">Round 1</div><div class="pips" id="pipsMid">VS</div></div>
+    <div class="fighter p2">
+      <div class="name"><span>SABLE — Frost Blade ❄️</span><span class="tag">PLAYER 2</span></div>
+      <div class="bar" id="bar2"><span class="ghost" id="ghost2"></span><i id="hp2"></i></div>
+      <div class="meter"><i id="meter2"></i></div><div class="meterlbl">SPECIAL METER — builds when you hit / get hit</div>
+      <div class="pips" id="pips2">○ ○</div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <canvas id="game" width="960" height="540" aria-label="Ember Clash fighting arena"></canvas>
+    <div id="banner"></div>
+    <div id="hint">P — pause &nbsp;•&nbsp; M — mute &nbsp;•&nbsp; Click a fighter's controls below for the full move list</div>
+
+    <div class="overlay" id="menu">
+      <h2><span class="fire">Ember</span> Clash</h2>
+      <div class="vs">ROKA 🔥 vs ❄️ SABLE</div>
+      <p><b>Roka</b>, the Ember Fist — fast punches, a blazing fireball.<br>
+      <b>Sable</b>, the Frost Blade — heavier kicks, a piercing ice lance.<br>
+      Same keyboard, same screen. Block, bait, and spend your meter at the right moment.</p>
+      <div>
+        <button class="btn" id="btn2p">🥊 Start — 2 Players</button>
+        <button class="btn blue" id="btnCpu">🤖 Start — vs CPU</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--mut)">P1: <b>A / D</b> move · <b>W</b> jump · <b>S</b> block · <b>F</b> punch · <b>G</b> kick · <b>E</b> fireball &nbsp;|&nbsp;
+      P2: <b>← / →</b> move · <b>↑</b> jump · <b>↓</b> block · <b>K</b> punch · <b>L</b> kick · <b>O</b> ice lance</p>
+    </div>
+
+    <div class="overlay" id="end" hidden>
+      <h2 id="endTitle">🏆 ROKA WINS!</h2>
+      <p id="endSub">The Ember Fist takes the match.</p>
+      <div>
+        <button class="btn" id="btnRematch">↻ Rematch</button>
+        <button class="btn ghost" id="btnMenu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div class="card p1">
+      <h3><span class="dot" style="background:var(--p1)"></span>PLAYER 1 — ROKA · Ember Fist (fast)</h3>
+      <p>Fast punches, quick fireball. Punch <b>6 dmg</b> · Kick <b>9 dmg</b> · Fireball <b>14 dmg</b> (costs 50 meter).</p>
+      <div class="keys">
+        <kbd><b>A</b> ←</kbd><kbd><b>D</b> →</kbd><kbd><b>W</b> Jump</kbd><kbd><b>S</b> Block</kbd>
+        <kbd><b>F</b> Punch</kbd><kbd><b>G</b> Kick</kbd><kbd><b>E</b> 🔥 Fireball</kbd>
+      </div>
+    </div>
+    <div class="card p2">
+      <h3><span class="dot" style="background:var(--p2)"></span>PLAYER 2 — SABLE · Frost Blade (heavy)</h3>
+      <p>Slower, heavier hits, longer kick reach. Punch <b>8 dmg</b> · Kick <b>12 dmg</b> · Ice Lance <b>14 dmg</b> (costs 50 meter).</p>
+      <div class="keys">
+        <kbd><b>←</b> ←</kbd><kbd><b>→</b> →</kbd><kbd><b>↑</b> Jump</kbd><kbd><b>↓</b> Block</kbd>
+        <kbd><b>K</b> Punch</kbd><kbd><b>L</b> Kick</kbd><kbd><b>O</b> ❄️ Ice Lance</kbd>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <button class="btn small ghost" id="btnPause">⏸ Pause (P)</button>
+    <button class="btn small ghost" id="btnSound">🔊 Sound: On (M)</button>
+    <button class="btn small ghost" id="btnSwap">⇄ Swap Sides</button>
+    <button class="btn small ghost" id="btnReset">↺ Reset Match</button>
+  </div>
+  <div id="log">Ready. Press “Start — 2 Players” (or vs CPU) to fight.</div>
+  <p class="note">How to win: drain the other fighter's health bar before the 60-second timer ends, or have more health when time runs out.
+  Blocking cuts damage to <b>1 chip</b> and stops knockback — but you can't move while blocking. Landing hits builds your
+  <b>special meter</b>; at 50+ you can fire a projectile. Best of 3 rounds, first to 2. Original characters, art and sounds — no assets loaded from the network.</p>
+</div>
+<script>
+"use strict";
+/* ============================================================
+   EMBER CLASH — original two-player fighting game.
+   Pure logic (createFighter / damage / hit checks) is kept
+   separate from the DOM so it can be unit-tested in Node.
+   No network: no fetch, no external scripts, fonts or images.
+   ============================================================ */
+const W = 960, H = 540, FLOOR = 470, GRAV = 0.75, ROUND_TIME = 60;
+
+const CHARS = {
+  roka:  {name:"ROKA",  title:"Ember Fist",  color:"#ff5a2a", dark:"#c22e00", glow:"#ffb347",
+          speed:3.6, punchDmg:6,  kickDmg:9,  punchRange:82,  kickRange:102, punchTime:14, kickTime:20,
+          projSpeed:8,  projColor:"#ff7a1a", projName:"Fireball"},
+  sable: {name:"SABLE", title:"Frost Blade", color:"#29b6ff", dark:"#0b5fa8", glow:"#7ef0ff",
+          speed:3.0, punchDmg:8,  kickDmg:12, punchRange:86,  kickRange:116, punchTime:16, kickTime:24,
+          projSpeed:10, projColor:"#7ef0ff", projName:"Ice Lance"}
+};
+
+function createFighter(charKey, x, facing){
+  const c = CHARS[charKey];
+  return {char:charKey, cfg:c, x, y:FLOOR, vx:0, vy:0, w:62, h:118, facing,
+    hp:100, meter:0, wins:0, state:"idle", t:0, attack:null, hasHit:false,
+    blocking:false, onGround:true, cooldown:0, projCooldown:0, flash:0, dead:false};
+}
+function facingOf(a,b){ return a.x < b.x ? 1 : -1; }
+/* Damage: blocked attacks do 1 chip damage and no knockback/stun. */
+function applyHit(att, def, dmg, opts){
+  opts = opts || {};
+  // Blocking only works while facing the attacker.
+  const reallyBlocked = def.blocking && def.onGround && (att.x - def.x) * def.facing > 0;
+  if(reallyBlocked){
+    def.hp = Math.max(0, def.hp - 1);
+    def.meter = Math.min(100, def.meter + 6);
+    att.meter = Math.min(100, att.meter + 3);
+    return {blocked:true, dmg:1, ko:def.hp<=0};
+  }
+  def.hp = Math.max(0, def.hp - dmg);
+  def.state = "hit"; def.t = opts.stun || 14; def.flash = 8;
+  def.vx = att.facing * (opts.knock || 4); def.y = def.y; // pushed away
+  def.meter = Math.min(100, def.meter + 8);
+  att.meter = Math.min(100, att.meter + 10);
+  return {blocked:false, dmg, ko:def.hp<=0};
+}
+function attackHitbox(att){
+  // returns {x0,x1} of the active attack in world coords, or null
+  if(!att.attack) return null;
+  const a = att.attack;
+  const range = a.kind==="punch" ? att.cfg.punchRange : att.cfg.kickRange;
+  const reach = att.w/2 + range - 30;
+  const x0 = att.facing===1 ? att.x : att.x - reach;
+  const x1 = att.facing===1 ? att.x + reach : att.x;
+  const active = a.t >= a.startup && a.t <= a.startup + a.active;
+  return active ? {x0, x1, y0: att.y - att.h, y1: att.y, dmg: a.dmg} : null;
+}
+function bodiesOverlap(a,b){
+  return Math.abs(a.x-b.x) < (a.w+b.w)/2 - 6;
+}
+function tryAttackHit(att, def, particles){
+  if(!att.attack || att.attack.hasHit) return null;
+  const hb = attackHitbox(att);
+  if(!hb) return null;
+  const defL = def.x - def.w/2, defR = def.x + def.w/2;
+  const hit = hb.x1 > defL && hb.x0 < defR && def.state !== "ko";
+  if(!hit) return null;
+  att.attack.hasHit = true;
+  const res = applyHit(att, def, hb.dmg, {knock: att.attack.kind==="kick"?6:4, stun: att.attack.kind==="kick"?18:13});
+  if(particles) particles.push({x:(hb.x0+hb.x1)/2, y:def.y-70, vx:0, vy:0, life:14, color:res.blocked?"#9be8ff":"#ffd166", kind:"spark"});
+  return res;
+}
+
+/* ---- Game state (DOM-independent core) ---- */
+const G = {
+  mode:"menu", cpu:false, paused:false, round:1, timeLeft:ROUND_TIME, timeAcc:0,
+  p1:createFighter("roka", 300, 1), p2:createFighter("sable", 660, -1),
+  projectiles:[], particles:[], shake:0, hitstop:0, bannerT:0, roundOver:false,
+  winner:null, muted:false, frame:0
+};
+function resetRound(){
+  const w1=G.p1.wins, w2=G.p2.wins;
+  G.p1=createFighter("roka", 300, 1); G.p1.wins=w1;
+  G.p2=createFighter("sable", 660, -1); G.p2.wins=w2;
+  G.projectiles=[]; G.particles=[]; G.timeLeft=ROUND_TIME; G.timeAcc=0;
+  G.roundOver=false; G.hitstop=0; G.shake=0;
+}
+function resetMatch(){
+  G.p1=createFighter("roka", 300, 1); G.p2=createFighter("sable", 660, -1);
+  G.round=1; G.winner=null; G.mode="fight"; resetRound();
+}
+function startMatch(cpu){
+  G.cpu=!!cpu; resetMatch(); G.mode="fight";
+  showBanner("ROUND 1", "Fight!");
+}
+function endRound(winner){
+  if(G.roundOver) return;
+  G.roundOver=true; winner.wins++;
+  const loser = winner===G.p1 ? G.p2 : G.p1;
+  loser.state="ko"; loser.t=999; loser.dead=true;
+  G.bannerT=100;
+  if(winner.wins>=2){
+    G.winner=winner; showBanner(winner.cfg.name+" WINS", "Match over — "+winner.cfg.name+" takes it "+winner.wins+"–"+loser.wins);
+  } else {
+    showBanner(winner.cfg.name+" TAKES ROUND "+G.round, "First to 2 rounds wins");
+  }
+}
+function startAttack(f, kind){
+  if(f.state==="hit"||f.state==="ko"||!f.onGround||f.attack) return false;
+  const isPunch = kind==="punch";
+  f.attack={kind, t:0, startup:isPunch?4:7, active:5,
+    total:isPunch?f.cfg.punchTime:f.cfg.kickTime,
+    dmg:isPunch?f.cfg.punchDmg:f.cfg.kickDmg, hasHit:false};
+  f.state=isPunch?"punch":"kick"; f.t=f.attack.total;
+  return true;
+}
+function fireSpecial(f){
+  if(f.meter<50||f.projCooldown>0||f.state==="hit"||f.state==="ko"||!f.onGround) return false;
+  f.meter-=50; f.projCooldown=45; f.state="special"; f.t=18;
+  G.projectiles.push({x:f.x+f.facing*44, y:f.y-72, vx:f.facing*f.cfg.projSpeed, owner:f,
+    color:f.cfg.projColor, r:13, dmg:14, life:120});
+  return true;
+}
+function stepFighter(f, foe, input){
+  if(f.state==="ko"){ f.vx*=0.8; return; }
+  if(f.t>0) f.t--;
+  if(f.cooldown>0) f.cooldown--;
+  if(f.projCooldown>0) f.projCooldown--;
+  if(f.flash>0) f.flash--;
+  f.facing = facingOf(f, foe);
+  if(f.state==="hit" && f.t<=0){ f.state="idle"; }
+  if(f.attack){
+    f.attack.t++;
+    if(f.attack.t>=f.attack.total){ f.attack=null; if(f.state==="punch"||f.state==="kick") f.state="idle"; }
+  } else if(f.state==="special" && f.t<=0){ f.state="idle"; }
+  const busy = !!f.attack || f.state==="hit" || f.state==="special";
+  f.blocking = !busy && !!input.block && f.onGround;
+  if(f.blocking) f.state="block"; else if(f.state==="block") f.state="idle";
+  if(!busy && !f.blocking){
+    const mv = (input.right?1:0)-(input.left?1:0);
+    f.vx = mv * f.cfg.speed;
+    if(mv!==0 && f.onGround) f.state="walk"; else if(f.state==="walk") f.state="idle";
+    if(input.jump && f.onGround){ f.vy=-13.5; f.onGround=false; f.state="jump"; }
+    if(input.punch) startAttack(f,"punch");
+    if(input.kick)  startAttack(f,"kick");
+    if(input.special) fireSpecial(f);
+  } else if(!f.onGround){
+    f.vx *= 0.98;
+  } else if(f.blocking){ f.vx=0; }
+  // physics
+  f.vy += GRAV; f.x += f.vx; f.y += f.vy;
+  if(f.y>=FLOOR){ f.y=FLOOR; f.vy=0; f.onGround=true; if(f.state==="jump") f.state="idle"; }
+  if(f.x<50) f.x=50; if(f.x>W-50) f.x=W-50;
+  // separation
+  if(bodiesOverlap(f,foe) && f.onGround && foe.onGround){
+    const push = ((f.w+foe.w)/2-6 - Math.abs(f.x-foe.x))/2;
+    const dir = f.x<foe.x?-1:1;
+    f.x += dir*push; foe.x -= dir*push;
+    if(f.x<50)f.x=50; if(foe.x<50)foe.x=50;
+    if(f.x>W-50)f.x=W-50; if(foe.x>W-50)foe.x=W-50;
+  }
+}
+function stepProjectiles(){
+  for(let i=G.projectiles.length-1;i>=0;i--){
+    const p=G.projectiles[i]; p.x+=p.vx; p.life--;
+    const foe = p.owner===G.p1?G.p2:G.p1;
+    const hit = Math.abs(p.x-foe.x)<foe.w/2+10 && p.y>foe.y-foe.h && p.y<foe.y+6 && foe.state!=="ko";
+    if(hit){
+      const res=applyHit(p.owner, foe, p.dmg, {knock:7, stun:20});
+      G.particles.push({x:p.x,y:p.y,vx:0,vy:0,life:16,color:p.color,kind:"burst"});
+      G.shake=7; G.hitstop=3;
+      if(res.ko) endRound(p.owner);
+      G.projectiles.splice(i,1); continue;
+    }
+    if(p.life<=0||p.x<-30||p.x>W+30) G.projectiles.splice(i,1);
+  }
+}
+function stepGame(dt){
+  if(G.mode!=="fight"||G.paused||G.roundOver) return;
+  G.frame++;
+  if(G.hitstop>0){ G.hitstop--; return; }
+  G.timeAcc+=dt;
+  if(G.timeAcc>=1){ G.timeAcc-=1; G.timeLeft--;
+    if(G.timeLeft<=0){ G.timeLeft=0;
+      const w = G.p1.hp===G.p2.hp ? (G.p1.x<G.p2.x?G.p1:G.p2) : (G.p1.hp>G.p2.hp?G.p1:G.p2);
+      endRound(w); return; } }
+  const in1=readInput(1), in2=G.cpu?cpuInput():readInput(2);
+  stepFighter(G.p1,G.p2,in1); stepFighter(G.p2,G.p1,in2);
+  const r1=tryAttackHit(G.p1,G.p2,G.particles), r2=tryAttackHit(G.p2,G.p1,G.particles);
+  if(r1){ G.shake=r1.blocked?2:6; G.hitstop=r1.blocked?1:3; if(r1.ko) endRound(G.p1); }
+  if(r2){ G.shake=r2.blocked?2:6; G.hitstop=r2.blocked?1:3; if(r2.ko) endRound(G.p2); }
+  stepProjectiles();
+  for(let i=G.particles.length-1;i>=0;i--){ const p=G.particles[i]; p.life--; p.x+=p.vx; p.y+=p.vy; if(p.life<=0)G.particles.splice(i,1); }
+  if(G.shake>0)G.shake*=0.88;
+}
+/* Simple CPU: walk toward P1, attack in range, block sometimes, special when meter full. */
+function cpuInput(){
+  const me=G.p2, foe=G.p1, d=Math.abs(me.x-foe.x), dir=foe.x>me.x?1:-1;
+  const inp={left:false,right:false,jump:false,block:false,punch:false,kick:false,special:false};
+  if(me.state==="hit"||me.attack) return inp;
+  if(me.meter>=50 && d>260 && Math.random()<0.06){ inp.special=true; return inp; }
+  if(d<me.cfg.kickRange+6){ if(Math.random()<0.5) inp.kick=true; else inp.punch=true; return inp; }
+  if(d<150 && Math.random()<0.12){ inp.block=true; return inp; }
+  if(dir>0) inp.right=true; else inp.left=true;
+  if(d>320 && Math.random()<0.02) inp.jump=true;
+  return inp;
+}
+
+/* ---- Input (keyboard) ---- */
+const keys={};
+const KEYMAP={
+  1:{left:"KeyA",right:"KeyD",jump:"KeyW",block:"KeyS",punch:"KeyF",kick:"KeyG",special:"KeyE"},
+  2:{left:"ArrowLeft",right:"ArrowRight",jump:"ArrowUp",block:"ArrowDown",punch:"KeyK",kick:"KeyL",special:"KeyO"}
+};
+const pressed={1:{},2:{}}; // edge-triggered attacks
+function readInput(n){
+  const m=KEYMAP[n], out={};
+  out.left=!!keys[m.left]; out.right=!!keys[m.right];
+  out.jump=!!keys[m.jump]; out.block=!!keys[m.block];
+  out.punch=!!pressed[n].punch; out.kick=!!pressed[n].kick; out.special=!!pressed[n].special;
+  pressed[n].punch=pressed[n].kick=pressed[n].special=false;
+  return out;
+}
+function onKey(e, down){
+  if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code)) e.preventDefault();
+  keys[e.code]=down;
+  if(down && !e.repeat){
+    for(const n of [1,2]){ const m=KEYMAP[n];
+      if(e.code===m.punch) pressed[n].punch=true;
+      if(e.code===m.kick) pressed[n].kick=true;
+      if(e.code===m.special) pressed[n].special=true; }
+    if(e.code==="KeyP") togglePause();
+    if(e.code==="KeyM") toggleSound();
+  }
+}
+
+/* ---- Sound (WebAudio, synthesized, no files) ---- */
+let AC=null;
+function beep(freq,dur,type,vol,slide){
+  if(G.muted) return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==="suspended") AC.resume();
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.type=type||"square"; o.frequency.setValueAtTime(freq,AC.currentTime);
+    if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30,slide),AC.currentTime+dur);
+    g.gain.setValueAtTime(vol||0.12,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+dur);
+  }catch(err){/* audio unavailable — game still plays */}
+}
+const sfx={
+  punch(){beep(180,0.09,"square",0.14,70)},
+  kick(){beep(120,0.12,"sawtooth",0.16,50)},
+  block(){beep(320,0.06,"triangle",0.10,240)},
+  special(){beep(520,0.25,"sawtooth",0.12,1200)},
+  ko(){beep(90,0.5,"sawtooth",0.2,40)},
+  round(){beep(440,0.12,"square",0.12,660)}
+};
+
+/* ---- Drawing ---- */
+let cv, ctx, bannerEl;
+function drawFighter(f){
+  const c=f.cfg, x=f.x, y=f.y, dir=f.facing;
+  ctx.save(); ctx.translate(x,y);
+  if(f.flash>0 && (f.flash%2===0)) ctx.globalAlpha=0.55;
+  // shadow
+  ctx.fillStyle="rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(0,4,34,7,0,0,Math.PI*2); ctx.fill();
+  const crouch = f.state==="block"?10:0, jumpLift = f.onGround?0:0;
+  const bob = f.state==="walk" ? Math.sin(G.frame*0.35)*2 : 0;
+  const top = -f.h + crouch + bob;
+  // legs
+  ctx.strokeStyle="#1c1430"; ctx.lineWidth=11; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(0,-52+crouch); ctx.lineTo(-13,-2); ctx.moveTo(0,-52+crouch); ctx.lineTo(13,-2); ctx.stroke();
+  // kick leg extended
+  if(f.state==="kick"){
+    ctx.strokeStyle=c.dark; ctx.lineWidth=13;
+    ctx.beginPath(); ctx.moveTo(0,-58); ctx.lineTo(dir*52,-38); ctx.stroke();
+    ctx.fillStyle=c.glow; ctx.beginPath(); ctx.arc(dir*56,-38,8,0,Math.PI*2); ctx.fill();
+  }
+  // torso
+  ctx.fillStyle=c.color; ctx.fillRect(-19, top+34, 38, 52-crouch);
+  ctx.fillStyle=c.dark; ctx.fillRect(-19, top+34, 38, 8);
+  // belt / sash
+  ctx.fillStyle=c.glow; ctx.fillRect(-19, top+72, 38, 7);
+  // head
+  ctx.fillStyle="#f2c79b"; ctx.beginPath(); ctx.arc(0, top+18, 15, 0, Math.PI*2); ctx.fill();
+  // hair / headband
+  ctx.fillStyle=c.dark; ctx.beginPath(); ctx.arc(0, top+14, 15, Math.PI, Math.PI*2); ctx.fill();
+  ctx.fillStyle=c.glow; ctx.fillRect(-15, top+16, 30, 5);
+  ctx.fillStyle=c.glow; ctx.fillRect(dir*8, top+16, 14, 4); // headband tail
+  // eyes
+  ctx.fillStyle="#111"; ctx.beginPath(); ctx.arc(dir*6, top+18, 2.2, 0, Math.PI*2); ctx.fill();
+  // arms
+  ctx.strokeStyle="#f2c79b"; ctx.lineWidth=10;
+  if(f.state==="punch"){
+    ctx.strokeStyle=c.color;
+    ctx.beginPath(); ctx.moveTo(0,top+44); ctx.lineTo(dir*52,top+46); ctx.stroke();
+    ctx.fillStyle=c.glow; ctx.beginPath(); ctx.arc(dir*56,top+46,10,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0,top+48); ctx.lineTo(-dir*8,top+62); ctx.stroke();
+  } else if(f.state==="block"){
+    ctx.beginPath(); ctx.moveTo(0,top+44); ctx.lineTo(dir*20,top+40); ctx.moveTo(0,top+52); ctx.lineTo(dir*20,top+58); ctx.stroke();
+    ctx.strokeStyle=c.glow; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.arc(dir*24,top+48,16,-1.2,1.2); ctx.stroke();
+  } else if(f.state==="special"){
+    ctx.strokeStyle=c.glow; ctx.lineWidth=12;
+    ctx.beginPath(); ctx.moveTo(0,top+44); ctx.lineTo(dir*30,top+30); ctx.stroke();
+    ctx.fillStyle=c.projColor; ctx.beginPath(); ctx.arc(dir*38,top+28,9,0,Math.PI*2); ctx.fill();
+  } else {
+    const swing = f.state==="walk"?Math.sin(G.frame*0.35)*8:0;
+    ctx.beginPath(); ctx.moveTo(0,top+44); ctx.lineTo(dir*10+swing,top+66); ctx.moveTo(0,top+44); ctx.lineTo(-dir*10-swing,top+66); ctx.stroke();
+  }
+  // KO: X eyes / stars
+  if(f.state==="ko"){
+    ctx.fillStyle="#fff"; ctx.font="bold 18px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("✕ ✕", 0, top+22);
+  }
+  // name tag
+  ctx.font="bold 12px sans-serif"; ctx.textAlign="center";
+  ctx.fillStyle="rgba(0,0,0,.55)"; ctx.fillRect(-30, top-22, 60, 16);
+  ctx.fillStyle="#fff"; ctx.fillText(c.name, 0, top-10);
+  ctx.restore();
+}
+function draw(){
+  if(!ctx) return;
+  ctx.save();
+  if(G.shake>1) ctx.translate((Math.random()-0.5)*G.shake,(Math.random()-0.5)*G.shake);
+  // sky + sun/moon
+  const sky=ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#2a1150"); sky.addColorStop(0.55,"#7a2a5e"); sky.addColorStop(0.8,"#ff7a3d"); sky.addColorStop(1,"#1a1030");
+  ctx.fillStyle=sky; ctx.fillRect(-20,-20,W+40,H+40);
+  ctx.fillStyle="#ffd166"; ctx.beginPath(); ctx.arc(480,150,52,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="rgba(255,209,102,.25)"; ctx.beginPath(); ctx.arc(480,150,74,0,Math.PI*2); ctx.fill();
+  // distant torii gate + pillars
+  ctx.fillStyle="#3a1650";
+  ctx.fillRect(60,180,26,290); ctx.fillRect(874,180,26,290);
+  ctx.fillRect(40,168,66,16); ctx.fillRect(854,168,66,16);
+  ctx.fillStyle="#5b2378"; ctx.fillRect(330,230,16,240); ctx.fillRect(614,230,16,240);
+  ctx.fillRect(310,222,330,12);
+  // floor
+  const fl=ctx.createLinearGradient(0,FLOOR,0,H);
+  fl.addColorStop(0,"#4a2c6e"); fl.addColorStop(1,"#241640");
+  ctx.fillStyle=fl; ctx.fillRect(-20,FLOOR,W+40,H-FLOOR+20);
+  ctx.fillStyle="#ffd166"; ctx.fillRect(-20,FLOOR,W+40,4);
+  ctx.fillStyle="rgba(255,255,255,.08)";
+  for(let i=0;i<8;i++) ctx.fillRect(40+i*120, FLOOR+18+(i%2)*14, 70, 3);
+  // projectiles
+  for(const p of G.projectiles){
+    ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(p.x,p.y,p.r*0.45,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle=p.color; ctx.lineWidth=4; ctx.beginPath();
+    ctx.moveTo(p.x-p.vx*2.4,p.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+  }
+  drawFighter(G.p1); drawFighter(G.p2);
+  // particles
+  for(const p of G.particles){
+    ctx.globalAlpha=Math.max(0,p.life/14);
+    ctx.fillStyle=p.color;
+    if(p.kind==="burst"){ ctx.beginPath(); ctx.arc(p.x,p.y,18-p.life,0,Math.PI*2); ctx.fill(); }
+    else { ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.life); ctx.fillRect(-7,-2,14,4); ctx.restore(); }
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+}
+
+/* ---- HUD / overlays ---- */
+let el={};
+function $(id){ return document.getElementById(id); }
+function showBanner(main, sub){
+  if(!bannerEl) return;
+  bannerEl.innerHTML = main + (sub?("<small>"+sub+"</small>"):"");
+  bannerEl.classList.add("show");
+  setTimeout(()=>bannerEl.classList.remove("show"), 1600);
+}
+function setLog(msg){ if(el.log) el.log.textContent=msg; }
+function updateHUD(){
+  if(!el.hp1) return;
+  el.hp1.style.width=G.p1.hp+"%"; el.hp2.style.width=G.p2.hp+"%";
+  el.ghost1.style.width=G.p1.hp+"%"; el.ghost2.style.width=G.p2.hp+"%";
+  el.meter1.style.width=G.p1.meter+"%"; el.meter2.style.width=G.p2.meter+"%";
+  el.timer.textContent=Math.ceil(G.timeLeft);
+  el.timer.classList.toggle("low", G.timeLeft<=10 && G.mode==="fight");
+  el.roundLbl.textContent = G.winner ? "Match Over" : ("Round "+G.round+" — First to 2");
+  el.pips1.innerHTML = "● ".repeat(G.p1.wins).padEnd(4,"○ ").trim() || "○ ○";
+  el.pips2.innerHTML = "● ".repeat(G.p2.wins).padEnd(4,"○ ").trim() || "○ ○";
+  el.pips1.innerHTML = ("●".repeat(G.p1.wins)+"○".repeat(2-G.p1.wins)).split("").join(" ");
+  el.pips2.innerHTML = ("●".repeat(G.p2.wins)+"○".repeat(2-G.p2.wins)).split("").join(" ");
+}
+function togglePause(){
+  if(G.mode!=="fight") return;
+  G.paused=!G.paused;
+  setLog(G.paused?"⏸ Paused — press P to resume.":"▶ Resumed. Fight!");
+  if(el.btnPause) el.btnPause.textContent=G.paused?"▶ Resume (P)":"⏸ Pause (P)";
+}
+function toggleSound(){
+  G.muted=!G.muted;
+  if(el.btnSound) el.btnSound.textContent=G.muted?"🔇 Sound: Off (M)":"🔊 Sound: On (M)";
+}
+function showEnd(){
+  if(!el.end) return;
+  el.end.hidden=false;
+  el.endTitle.textContent = "🏆 "+G.winner.cfg.name+" WINS!";
+  el.endSub.textContent = G.winner.cfg.name+" ("+G.winner.cfg.title+") takes the match "+
+    G.winner.wins+"–"+(G.winner===G.p1?G.p2:G.p1).wins+
+    ". Rounds: "+G.round+". Press Rematch to fight again.";
+  setLog("🏆 "+G.winner.cfg.name+" wins the match "+G.winner.wins+"–"+(G.winner===G.p1?G.p2:G.p1).wins+".");
+  sfx.ko();
+}
+function hideOverlays(){ if(el.menu)el.menu.hidden=true; if(el.end)el.end.hidden=true; }
+
+/* ---- Main loop ---- */
+let last=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.05,(ts-last)/1000||0.016); last=ts;
+  if(G.mode==="fight"){
+    const hp1b=G.p1.hp, hp2b=G.p2.hp;
+    stepGame(dt);
+    if(G.p1.hp<hp1b) sfx.punch(); if(G.p2.hp<hp2b) sfx.punch();
+    if(G.roundOver){
+      G.bannerT--;
+      if(G.bannerT===60 && !G.winner){ G.round++; resetRound(); showBanner("ROUND "+G.round,"Fight!"); sfx.round(); }
+      if(G.bannerT===0 && G.winner){ G.mode="end"; showEnd(); }
+      if(G.bannerT<=0 && !G.winner && G.mode==="fight" && G.roundOver){ /* safety: already reset above */ }
+    }
+  }
+  draw(); updateHUD();
+}
+
+/* ---- Boot (browser only) ---- */
+function boot(){
+  cv=$("game"); ctx=cv.getContext("2d"); bannerEl=$("banner");
+  el={hp1:$("hp1"),hp2:$("hp2"),ghost1:$("ghost1"),ghost2:$("ghost2"),
+    meter1:$("meter1"),meter2:$("meter2"),timer:$("timer"),roundLbl:$("roundLbl"),
+    pips1:$("pips1"),pips2:$("pips2"),pipsMid:$("pipsMid"),log:$("log"),
+    menu:$("menu"),end:$("end"),endTitle:$("endTitle"),endSub:$("endSub"),
+    btnPause:$("btnPause"),btnSound:$("btnSound")};
+  document.addEventListener("keydown",e=>onKey(e,true));
+  document.addEventListener("keyup",e=>onKey(e,false));
+  $("btn2p").onclick=()=>{hideOverlays(); startMatch(false); setLog("🥊 2-Player fight started — ROKA (P1) vs SABLE (P2). First to 2 rounds!"); sfx.round();};
+  $("btnCpu").onclick=()=>{hideOverlays(); startMatch(true); setLog("🤖 You are ROKA (P1) vs CPU SABLE. Good luck!"); sfx.round();};
+  $("btnRematch").onclick=()=>{hideOverlays(); startMatch(G.cpu); setLog("↻ Rematch started!");};
+  $("btnMenu").onclick=()=>{G.mode="menu"; G.winner=null; el.end.hidden=true; el.menu.hidden=false;
+    G.p1=createFighter("roka",300,1); G.p2=createFighter("sable",660,-1); setLog("Main menu. Pick 2 Players or vs CPU.");};
+  $("btnPause").onclick=togglePause;
+  $("btnSound").onclick=toggleSound;
+  $("btnReset").onclick=()=>{hideOverlays(); startMatch(G.cpu); setLog("↺ Match reset.");};
+  $("btnSwap").onclick=()=>{
+    const x1=G.p1.x, x2=G.p2.x; G.p1.x=x2; G.p2.x=x1;
+    G.p1.facing=facingOf(G.p1,G.p2); G.p2.facing=facingOf(G.p2,G.p1);
+    setLog("⇄ Fighters swapped sides."); };
+  updateHUD(); draw();
+  requestAnimationFrame(loop);
+}
+if(typeof document!=="undefined" && document.readyState!=="loading") boot();
+else if(typeof document!=="undefined") document.addEventListener("DOMContentLoaded", boot);
+
+/* Test hooks — used by the Node test harness, harmless in the browser. */
+if(typeof window!=="undefined") window.FIGHT_TEST={createFighter,applyHit,attackHitbox,tryAttackHit,
+  CHARS,G,resetMatch,startMatch,stepGame,stepFighter,fireSpecial,startAttack};
+if(typeof module!=="undefined") module.exports={createFighter,applyHit,attackHitbox,tryAttackHit,
+  CHARS,G,resetMatch,startMatch,stepGame,stepFighter,fireSpecial,startAttack};
+</script>
+</body>
+</html>
