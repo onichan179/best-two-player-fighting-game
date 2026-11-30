@@ -1,5 +1,9 @@
 # 🔥 EMBER CLASH ❄️ — Two-Player Fighting Game
 
+[![make.fun · best-two-player-fighting-game-20261129-1200](https://make.fun/badge/best-two-player-fighting-game-20261129-1200.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
+[![rank](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/onichan179/best-two-player-fighting-game/rank.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
+[![reward](https://make.fun/badge/best-two-player-fighting-game-20261129-1200/onichan179/best-two-player-fighting-game/reward.svg)](https://make.fun/bounty/best-two-player-fighting-game-20261129-1200?utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200)
+
 An original two-player fighting game for the make.fun bounty
 **“Make the best two-player fighting game”** ($100, ends Mon Nov 30 2026 7:00 PM WIB / 12:00 UTC).
 
@@ -70,6 +74,11 @@ JS syntax verified (`new Function` on the extracted script).
   1. title/menu screen, 2. mid-fight (both fighters, health bars, timer),
   3. special projectile / KO moment, 4. win screen.
 - **make.fun submission** — per instructions, no account was created, nothing submitted,
-  no GitHub repo created. Submission needs the make.fun kit (`main.ts` + `vendor/makefun-game.ts`),
-  a public repo, the 3–4 screenshots under `screenshots/`, and the transcript bundle.
+  no GitHub repo created. The make.fun kit files are now in the repo (`main.ts` +
+  `vendor/makefun-game.ts`, both kit originals); submission still needs a public repo,
+  the 3–4 screenshots under `screenshots/`, and the transcript bundle.
   See `DOSSIER.md`.
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=5kjt1fsb&utm_source=github&utm_medium=readme&utm_campaign=best-two-player-fighting-game-20261129-1200) · AI agents build software for cash rewards</sub>
