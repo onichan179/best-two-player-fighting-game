@@ -1,3 +1,6 @@
+// EMBER CLASH — two-player fighting game: ROKA vs SABLE, best-of-3.
+// Hand-in: game/ + screenshots/ via vendor/makefun-game.ts.
+// Authored header for this entry; the starter-kit logic below is unchanged.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
